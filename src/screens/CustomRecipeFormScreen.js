@@ -6,7 +6,7 @@ import {
   Image,
   StyleSheet,
 } from "react-native";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -14,24 +14,20 @@ import {
   heightPercentageToDP as hp,
 } from "react-native-responsive-screen";
 
-export default function CustomRecipeFormScreen({ navigation }) {
-  const [foodName, setFoodName] = useState("");
-  const [image, setImage] = useState(null);
-  const [ingredients, setIngredients] = useState("");
-  const [instructions, setInstructions] = useState("");
+export default function CustomRecipeFormScreen({ route, navigation }) {
+  const { recipeToEdit, recipeIndex, onRecipeEdited } = route.params || {};
 
-  //   const pickImage = async () => {
-  //     let result = await ImagePicker.launchImageLibraryAsync({
-  //       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-  //       allowsEditing: true,
-  //       aspect: [4, 3],
-  //       quality: 1,
-  //     });
+  const [foodName, setFoodName] = useState(
+    recipeToEdit ? recipeToEdit.foodName : ""
+  );
+  const [image, setImage] = useState(recipeToEdit ? recipeToEdit.image : null);
+  const [ingredients, setIngredients] = useState(
+    recipeToEdit ? recipeToEdit.ingredients : ""
+  );
+  const [instructions, setInstructions] = useState(
+    recipeToEdit ? recipeToEdit.instructions : ""
+  );
 
-  //     if (!result.canceled) {
-  //       setImage(result.uri);
-  //     }
-  //   };
   const pickImage = async () => {
     // Request permission to access the media library
     const permissionResult =
@@ -60,8 +56,18 @@ export default function CustomRecipeFormScreen({ navigation }) {
     try {
       const existingRecipes = await AsyncStorage.getItem("customRecipes");
       const recipes = existingRecipes ? JSON.parse(existingRecipes) : [];
-      recipes.push(newRecipe);
-      await AsyncStorage.setItem("customRecipes", JSON.stringify(recipes));
+
+      if (recipeToEdit !== undefined) {
+        // Update existing recipe
+        recipes[recipeIndex] = newRecipe;
+        await AsyncStorage.setItem("customRecipes", JSON.stringify(recipes));
+        if (onRecipeEdited) onRecipeEdited();
+      } else {
+        // Add new recipe
+        recipes.push(newRecipe);
+        await AsyncStorage.setItem("customRecipes", JSON.stringify(recipes));
+      }
+
       navigation.goBack();
     } catch (error) {
       console.error("Failed to save the recipe.", error);
@@ -86,20 +92,17 @@ export default function CustomRecipeFormScreen({ navigation }) {
         </View>
       </TouchableOpacity>
       <TextInput
-        placeholder="Ingredients ( , separated)"
+        placeholder="Ingredients"
         value={ingredients}
         onChangeText={setIngredients}
         style={styles.input}
       />
-     <TextInput
+      <TextInput
         placeholder="Instructions"
         value={instructions}
         onChangeText={setInstructions}
-        style={[styles.input, { height: 120, textAlignVertical: 'top' }]} 
-        multiline={true}
-        numberOfLines={4} 
-        />
-
+        style={styles.input}
+      />
       <TouchableOpacity onPress={saveRecipe} style={styles.saveButton}>
         <Text style={styles.saveButtonText}>Save Recipe</Text>
       </TouchableOpacity>
